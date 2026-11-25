@@ -1,0 +1,208 @@
+@import "tailwindcss";
+
+:root {
+  --bg-dark: #0b0b0e;
+  --card-dark: #16161a;
+
+  --primary: #7c3aed;
+  --primary-light: #a78bfa;
+
+  --custom-primary: #15072b;
+
+  --orange: #fb923c;
+  --rose: #f43f5e;
+  --green: #22c55e;
+
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: rgba(124, 58, 237, 0.15);
+
+  --background: var(--bg-dark);
+  --foreground: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg-dark);
+  color: var(--foreground);
+  min-height: 100dvh;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* HEADER TOP GLOW */
+.header-glow {
+  position: absolute;
+  top: 0;
+  left: -20%;
+  width: 120%;
+  height: 320px;
+  background: radial-gradient(ellipse at 50% 0%,
+      rgba(124, 58, 237, 0.45) 0%,
+      rgba(124, 58, 237, 0.15) 40%,
+      rgba(11, 11, 14, 0) 85%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* .glass-navbar {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  backdrop-filter: blur(40px) saturate(160%);
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+  border: 2px solid var(--glass-border);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 20px var(--glass-shadow);
+} */
+
+.glass-navbar {
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.15) 100%);
+  backdrop-filter: blur(40px) saturate(160%);
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+  border: 2px solid var(--glass-border);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 20px var(--glass-shadow);
+}
+
+/* ULTRA GLASS */
+.glass {
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.02) 50%,
+      rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(40px) saturate(160%);
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 20px var(--glass-shadow);
+}
+
+/* GLASS STATCARD - High visibility variant for colored gradients */
+/* .glass-statcard {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 16px rgba(0, 0, 0, 0.12);
+} */
+
+/* Hide Scrollbar */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+
+/* FOR Hide Arrow in numeric input field  */
+
+/* Chrome, Safari, Edge, Opera */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* ─── react-datepicker dark theme overrides ─────────────────────── */
+.react-datepicker-popper {
+  z-index: 99999 !important;
+}
+
+.react-datepicker {
+  background: #1a0f2e !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+  font-family: inherit !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+  color: #fff !important;
+}
+
+.react-datepicker__header {
+  background: #2d1a4a !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 12px 12px 0 0 !important;
+  padding-top: 10px !important;
+}
+
+.react-datepicker__current-month,
+.react-datepicker__day-name,
+.react-datepicker-time__header,
+.react-datepicker-year-header {
+  color: #fff !important;
+}
+
+.react-datepicker__day {
+  color: rgba(255, 255, 255, 0.85) !important;
+  border-radius: 8px !important;
+}
+
+.react-datepicker__day:hover {
+  background: rgba(124, 58, 237, 0.4) !important;
+  color: #fff !important;
+}
+
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected {
+  background: #7c3aed !important;
+  color: #fff !important;
+}
+
+.react-datepicker__day--today {
+  font-weight: bold !important;
+  color: #a78bfa !important;
+}
+
+.react-datepicker__day--outside-month {
+  color: rgba(255, 255, 255, 0.25) !important;
+}
+
+.react-datepicker__day--disabled {
+  color: rgba(255, 255, 255, 0.2) !important;
+  cursor: not-allowed !important;
+}
+
+.react-datepicker__navigation-icon::before {
+  border-color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.react-datepicker__navigation:hover .react-datepicker__navigation-icon::before {
+  border-color: #fff !important;
+}
+
+.react-datepicker__month-select,
+.react-datepicker__year-select {
+  background: #2d1a4a !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 6px !important;
+  padding: 2px 4px !important;
+}
+/* ─────────────────────────────────────────────────────────────────── */

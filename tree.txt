@@ -1,0 +1,350 @@
+Grind Zone Fitness Studio
+├── .github
+│   └── workflows
+│       └── deploy.yml
+├── database
+│   └── migrations
+│       ├── 001_biometric_access.sql
+│       ├── 002_device_heartbeat.sql
+│       └── 003_device_command_queue.sql
+├── public
+│   ├── icons
+│   │   └── Grind_Zone_Fitness_Logo.png
+│   ├── file.svg
+│   ├── globe.svg
+│   ├── next.svg
+│   ├── vercel.svg
+│   └── window.svg
+├── scripts
+├── src
+│   ├── app
+│   │   ├── AccessLog
+│   │   │   └── page.jsx
+│   │   ├── api
+│   │   │   ├── add_balance
+│   │   │   │   └── route.js
+│   │   │   ├── add_category
+│   │   │   │   └── route.js
+│   │   │   ├── add_client_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── add_members
+│   │   │   │   └── route.js
+│   │   │   ├── add_membership_plan
+│   │   │   │   └── route.js
+│   │   │   ├── add_plan
+│   │   │   │   └── route.js
+│   │   │   ├── add_pro_pic
+│   │   │   │   └── route.js
+│   │   │   ├── add_to_blacklist
+│   │   │   │   └── route.js
+│   │   │   ├── add_to_trainer_blacklist
+│   │   │   │   └── route.js
+│   │   │   ├── add_trainer_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── add_trainer_pro_pic
+│   │   │   │   └── route.js
+│   │   │   ├── add_trainers
+│   │   │   │   └── route.js
+│   │   │   ├── auth
+│   │   │   │   └── me
+│   │   │   │       └── route.js
+│   │   │   ├── bill_no_auto_fill
+│   │   │   │   └── route.js
+│   │   │   ├── dashboard_data
+│   │   │   │   └── route.js
+│   │   │   ├── dashboard_expire_soon_data
+│   │   │   │   └── route.js
+│   │   │   ├── dashboard_stat
+│   │   │   │   └── route.js
+│   │   │   ├── delete_category
+│   │   │   │   └── route.js
+│   │   │   ├── delete_member_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── delete_plan
+│   │   │   │   └── route.js
+│   │   │   ├── delete_staff_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── delete_trainer
+│   │   │   │   └── route.js
+│   │   │   ├── delete_user
+│   │   │   │   └── route.js
+│   │   │   ├── download_member_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── download_member_list
+│   │   │   │   └── route.js
+│   │   │   ├── download_members_attendance_log
+│   │   │   │   └── route.js
+│   │   │   ├── download_plan_list
+│   │   │   │   └── route.js
+│   │   │   ├── download_report_transactions
+│   │   │   │   └── route.js
+│   │   │   ├── download_trainer_client_atten
+│   │   │   │   └── route.js
+│   │   │   ├── download_trainer_list
+│   │   │   │   └── route.js
+│   │   │   ├── edit_category
+│   │   │   │   └── route.js
+│   │   │   ├── edit_client_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── edit_member_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── edit_member_data
+│   │   │   │   └── route.js
+│   │   │   ├── edit_membership_plan
+│   │   │   │   └── route.js
+│   │   │   ├── edit_plan
+│   │   │   │   └── route.js
+│   │   │   ├── edit_trainer_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── edit_trainer_data
+│   │   │   │   └── route.js
+│   │   │   ├── edit_transactions
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_access_log
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_balance
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_bill_no_format
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_category
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_client_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_member_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_member_id_format
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_member_name_id
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_next_bill_no
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_plan_trainer
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_registered_devices
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_report_stat_card
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_report_transactions
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_trainer_attendance
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_trainer_id_format
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_trainer_name
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_trainer_pro_pic
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_trainer_profile_stat_card
+│   │   │   │   └── route.js
+│   │   │   ├── fetch_user_pro_pic
+│   │   │   │   └── route.js
+│   │   │   ├── link_device_id
+│   │   │   │   └── route.js
+│   │   │   ├── login
+│   │   │   │   └── route.js
+│   │   │   ├── logout
+│   │   │   │   └── route.js
+│   │   │   ├── member_attendance_log
+│   │   │   │   └── route.js
+│   │   │   ├── member_id_auto_fill
+│   │   │   │   └── route.js
+│   │   │   ├── member_list
+│   │   │   │   └── route.js
+│   │   │   ├── member_profile
+│   │   │   │   └── route.js
+│   │   │   ├── member_profile_details
+│   │   │   │   └── route.js
+│   │   │   ├── member_profile_recent_active_plans
+│   │   │   │   └── route.js
+│   │   │   ├── member_profile_recent_transactions
+│   │   │   │   └── route.js
+│   │   │   ├── plan_list
+│   │   │   │   └── route.js
+│   │   │   ├── register_device
+│   │   │   │   └── route.js
+│   │   │   ├── renew_membership_plan
+│   │   │   │   └── route.js
+│   │   │   ├── reset_bill_no_seq
+│   │   │   │   └── route.js
+│   │   │   ├── reset_member_id_seq
+│   │   │   │   └── route.js
+│   │   │   ├── reset_trainer_id_seq
+│   │   │   │   └── route.js
+│   │   │   ├── save_bill_no_format
+│   │   │   │   └── route.js
+│   │   │   ├── save_member_id_format
+│   │   │   │   └── route.js
+│   │   │   ├── save_trainer_id_format
+│   │   │   │   └── route.js
+│   │   │   ├── trainer_id_auto_fill
+│   │   │   │   └── route.js
+│   │   │   ├── trainer_list
+│   │   │   │   └── route.js
+│   │   │   ├── trainer_pfrofile_details
+│   │   │   │   └── route.js
+│   │   │   ├── trainer_profile
+│   │   │   │   └── route.js
+│   │   │   ├── upload-health
+│   │   │   │   └── route.js
+│   │   │   ├── whatsapp
+│   │   │   │   ├── logs
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── meta-templates
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── process-queue
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── save-credentials
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── send
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── send-test
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── settings
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── setup-db
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── templates
+│   │   │   │   │   ├── create
+│   │   │   │   │   │   └── route.js
+│   │   │   │   │   ├── sync
+│   │   │   │   │   │   └── route.js
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── test
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── test-connection
+│   │   │   │   │   └── route.js
+│   │   │   │   ├── trigger-automated
+│   │   │   │   │   └── route.js
+│   │   │   │   └── webhook
+│   │   │   │       └── route.js
+│   │   │   └── write_off
+│   │   │       └── route.js
+│   │   ├── Dashboard
+│   │   │   └── page.jsx
+│   │   ├── DetailedAttendance
+│   │   │   └── page.jsx
+│   │   ├── DetailedReport
+│   │   │   └── page.jsx
+│   │   ├── iclock
+│   │   │   ├── cdata
+│   │   │   │   └── route.js
+│   │   │   └── getrequest
+│   │   │       └── route.js
+│   │   ├── Login
+│   │   │   └── page.jsx
+│   │   ├── MemberProfile
+│   │   │   ├── MemberProfileClient.jsx
+│   │   │   └── page.jsx
+│   │   ├── Members
+│   │   │   └── page.jsx
+│   │   ├── MembersAttendanceLog
+│   │   │   └── page.jsx
+│   │   ├── Plans
+│   │   │   └── page.jsx
+│   │   ├── Report
+│   │   │   └── page.jsx
+│   │   ├── Settings
+│   │   │   └── page.jsx
+│   │   ├── TrainerProfile
+│   │   │   ├── page.jsx
+│   │   │   └── TrainerProfileClient.jsx
+│   │   ├── Trainers
+│   │   │   └── page.jsx
+│   │   ├── favicon.ico
+│   │   ├── globals.css
+│   │   ├── layout.js
+│   │   ├── manifest.js
+│   │   └── page.js
+│   ├── components
+│   │   ├── AddAttendance.jsx
+│   │   ├── AddBalance.jsx
+│   │   ├── AddMemberForm.jsx
+│   │   ├── AddMemberLogModal.jsx
+│   │   ├── AddMembersPlan.jsx
+│   │   ├── AddPlanForm.jsx
+│   │   ├── AddRenewal.jsx
+│   │   ├── AddToBlacklist.jsx
+│   │   ├── AddToTrainerBlacklist.jsx
+│   │   ├── AddTrainerForm.jsx
+│   │   ├── AddTrainerProPic.jsx
+│   │   ├── AddUserProPic.jsx
+│   │   ├── AppWrapper.jsx
+│   │   ├── AuthButton.jsx
+│   │   ├── AuthInput.jsx
+│   │   ├── AuthLogo.jsx
+│   │   ├── BillCustomisation.jsx
+│   │   ├── BioData.jsx
+│   │   ├── BiometricDevices.jsx
+│   │   ├── CustomDatePicker.jsx
+│   │   ├── DashboardExpiringSoon.jsx
+│   │   ├── DashboardRecentMembers.jsx
+│   │   ├── DashboardRecentPlans.jsx
+│   │   ├── DashboardRecentTrainers.jsx
+│   │   ├── DashboardStatCard.jsx
+│   │   ├── DeleteCategoryConfirm.jsx
+│   │   ├── DeleteMemberLogModal.jsx
+│   │   ├── DeleteTrainerConfirmation.jsx
+│   │   ├── DeleteUserConfirmation.jsx
+│   │   ├── DetailedAttendanceTable.jsx
+│   │   ├── DetailedAttendanceTableFilter.jsx
+│   │   ├── DetailedTransactions.jsx
+│   │   ├── EditMemberLogModal.jsx
+│   │   ├── EditMembershipPlan.jsx
+│   │   ├── EditRecentTransactions.jsx
+│   │   ├── Header.jsx
+│   │   ├── ManageCategory.jsx
+│   │   ├── MemberAddAttendance.jsx
+│   │   ├── MemberAttendanceFilter.jsx
+│   │   ├── MemberIdCustomisation.jsx
+│   │   ├── MemberListFilters.jsx
+│   │   ├── MembersAttendanceLog.jsx
+│   │   ├── MembersList.jsx
+│   │   ├── NavBar.jsx
+│   │   ├── NotificationSettings.jsx
+│   │   ├── PlanFilters.jsx
+│   │   ├── PlanList.jsx
+│   │   ├── PrintBillModal.jsx
+│   │   ├── ProfileActivePlans.jsx
+│   │   ├── ProfileBox.jsx
+│   │   ├── ProfileDailyAttendance.jsx
+│   │   ├── ProfileRecentTransactions.jsx
+│   │   ├── ReportFilter.jsx
+│   │   ├── ReportGraph.jsx
+│   │   ├── ReportStatCards.jsx
+│   │   ├── ReportTransactions.jsx
+│   │   ├── Response.jsx
+│   │   ├── SendWhatsAppModal.jsx
+│   │   ├── SettingsOptions.jsx
+│   │   ├── StaffAtteDelWarn.jsx
+│   │   ├── TrainerBioData.jsx
+│   │   ├── TrainerIdCustomisation.jsx
+│   │   ├── TrainerListFilters.jsx
+│   │   ├── TrainerProfileAttendance.jsx
+│   │   ├── TrainerProfileBox.jsx
+│   │   ├── TrainerProfileStatCard.jsx
+│   │   ├── TrainersList.jsx
+│   │   ├── WhatsAppSettings.jsx
+│   │   ├── WhatsAppTestSend.jsx
+│   │   └── WriteOff.jsx
+│   ├── context
+│   │   └── NotificationContext.jsx
+│   ├── lib
+│   │   ├── auth.js
+│   │   ├── db.js
+│   │   ├── deviceCommands.js
+│   │   ├── encryption.js
+│   │   ├── formatRouteError.js
+│   │   ├── jwt.js
+│   │   ├── serializeError.js
+│   │   └── whatsapp.js
+│   └── middleware.js
+├── .env.local
+├── .gitignore
+├── jsconfig.json
+├── next.config.mjs
+├── package-lock.json
+├── package.json
+├── postcss.config.mjs
+├── README.md
+├── server.js
+└── test-upload-setup.js
