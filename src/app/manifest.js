@@ -15,7 +15,7 @@ export default function manifest() {
       {
         src: "/icons/Grind_Zone_Fitness_Logo.png",
         sizes: "512x512",
-        type: "image/jpeg",
+        type: "image/png",
       },
     ],
   };
