@@ -8,6 +8,7 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: 🚚 Checkout Code
@@ -27,8 +28,13 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
 
+      - name: 🧹 Trim build output
+        run: rm -rf .next/cache
+
       - name: 📦 Install lftp
-        run: sudo apt-get install -y lftp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
 
       - name: 📂 Deploy via lftp (incremental)
         env:
@@ -36,25 +42,43 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          lftp -c "
-            set ftp:ssl-allow no;
-            set net:timeout 30;
-            set net:max-retries 3;
-            set mirror:use-pget-n 5;
-            open -u '$FTP_USERNAME','$FTP_PASSWORD' '$FTP_SERVER';
-            mirror --reverse \
-              --delete \
-              --parallel=10 \
-              --no-perms \
-              --verbose \
-              --exclude-glob .git \
-              --exclude-glob .github \
-              --exclude-glob .git/ \
-              --exclude-glob node_modules/ \
-              --exclude-glob uploads/ \
-              --exclude-glob uploads \
-              --exclude-glob src/ \
-              --exclude-glob README.md \
-              --exclude-glob .gitignore \
-              ./;
-          "
+          cat > deploy.lftp <<'EOF'
+          set cmd:fail-exit yes
+          set ftp:ssl-allow no
+          set net:timeout 60
+          set net:max-retries 10
+          set net:reconnect-interval-base 5
+          set net:reconnect-interval-multiplier 2
+          set net:reconnect-interval-max 60
+          set net:connection-limit 5
+          mirror --reverse \
+            --delete \
+            --parallel=3 \
+            --no-perms \
+            --verbose \
+            --exclude-glob .git/ \
+            --exclude-glob .github/ \
+            --exclude-glob node_modules/ \
+            --exclude-glob uploads/ \
+            --exclude-glob src/ \
+            --exclude-glob README.md \
+            --exclude-glob .gitignore \
+            --exclude-glob .htaccess \
+            --exclude-glob .user.ini \
+            --exclude-glob .env* \
+            --exclude-glob tmp/ \
+            --exclude-glob stderr.log \
+            --exclude-glob .well-known/ \
+            --exclude-glob cgi-bin/ \
+            ./
+          EOF
+
+          # mirror is resumable, so a retry only uploads what's still missing
+          for attempt in 1 2 3; do
+            if lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" -f deploy.lftp; then
+              exit 0
+            fi
+            echo "Attempt $attempt failed, retrying in 20s..."
+            sleep 20
+          done
+          exit 1
