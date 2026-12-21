@@ -54,18 +54,18 @@ async function getPendingBalance() {
 
 async function getTotalMonthlyRevenue() {
   const rows = await query(
-    `SELECT
-       COALESCE((SELECT SUM(total_amount) FROM add_membership_plan WHERE date >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01') AND date < DATE_ADD(DATE_FORMAT(CURRENT_DATE, '%Y-%m-01'), INTERVAL 1 MONTH)), 0) +
-       COALESCE((SELECT SUM(amount_paid) FROM \`transaction\` WHERE date >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01') AND date < DATE_ADD(DATE_FORMAT(CURRENT_DATE, '%Y-%m-01'), INTERVAL 1 MONTH)), 0) AS total_sum`
+      `SELECT COALESCE(SUM(total_amount), 0) AS total_sum
+     FROM add_membership_plan
+     WHERE date >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01')
+       AND date < DATE_ADD(DATE_FORMAT(CURRENT_DATE, '%Y-%m-01'), INTERVAL 1 MONTH)`
   );
   return Number(rows?.[0]?.total_sum || 0);
 }
 
 async function getTotalRevenue() {
   const rows = await query(
-    `SELECT
-       COALESCE((SELECT SUM(total_amount) FROM add_membership_plan), 0) +
-       COALESCE((SELECT SUM(amount_paid) FROM \`transaction\`), 0) AS total_sum`
+      `SELECT COALESCE(SUM(total_amount), 0) AS total_sum
+     FROM add_membership_plan`
   );
   return Number(rows?.[0]?.total_sum || 0);
 }
