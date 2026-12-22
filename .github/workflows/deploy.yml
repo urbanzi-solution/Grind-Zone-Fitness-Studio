@@ -20,7 +20,6 @@ jobs:
         shell: python
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_PORT: ${{ vars.FTP_PORT }}
         run: |
           import os, socket, sys
           from urllib.parse import urlsplit
@@ -29,13 +28,13 @@ jobs:
           try:
               url = urlsplit(raw if "://" in raw else "ftp://" + raw)
               host = url.hostname
-              port = int(os.environ["FTP_PORT"].strip() or url.port or (990 if url.scheme == "ftps" else 21))
+              port = (990 if url.scheme == "ftps" else 21) if url.port is None else url.port
               if (not host or url.scheme not in ("ftp", "ftps") or url.username is not None
                       or url.query or url.fragment or not 1 <= port <= 65535
                       or any(c.isspace() for c in raw)):
                   raise ValueError
           except ValueError:
-              sys.exit("::error::Check FTP_SERVER (hostname or FTP URL without credentials) and FTP_PORT.")
+              sys.exit("::error::Check FTP_SERVER (hostname or FTP URL without credentials).")
 
           try:
               with socket.create_connection((host, port), timeout=15):
