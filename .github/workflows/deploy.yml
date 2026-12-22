@@ -68,6 +68,6 @@ jobs:
           echo Login succeeded. Opening the passive data connection
           cls -1 > /dev/null
           echo Directory listing succeeded. Uploading application files
-          mirror --reverse --parallel=1 --no-perms --verbose --exclude-glob=.git/ --exclude-glob=.github/ --exclude-glob=node_modules/ --exclude-glob=uploads/ --exclude-glob=src/ --exclude-glob=README.md --exclude-glob=.gitignore --exclude=^\.next/cache/ ./
+          mirror --reverse --parallel=5 --no-perms --verbose --exclude-glob=.git/ --exclude-glob=.github/ --exclude-glob=node_modules/ --exclude-glob=uploads/ --exclude-glob=src/ --exclude-glob=README.md --exclude-glob=.gitignore --exclude=^\.next/cache/ ./
           bye
           EOF
