@@ -16,39 +16,6 @@ jobs:
     runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
 
     steps:
-      - name: Check FTP connectivity before building
-        shell: python
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          import os, socket, sys
-          from urllib.parse import urlsplit
-
-          raw = os.environ["FTP_SERVER"].strip()
-          try:
-              url = urlsplit(raw if "://" in raw else "ftp://" + raw)
-              host = url.hostname
-              port = (990 if url.scheme == "ftps" else 21) if url.port is None else url.port
-              if (not host or url.scheme not in ("ftp", "ftps") or url.username is not None
-                      or url.query or url.fragment or not 1 <= port <= 65535
-                      or any(c.isspace() for c in raw)):
-                  raise ValueError
-          except ValueError:
-              sys.exit("::error::Check FTP_SERVER (hostname or FTP URL without credentials).")
-
-          try:
-              with socket.create_connection((host, port), timeout=15):
-                  print(f"FTP port {port} reachable.")
-          except socket.gaierror:
-              sys.exit("::error::Cannot resolve FTP_SERVER. Check the hosting provider's FTP hostname.")
-          except OSError as exc:
-              sys.exit(f"::error::TCP connection to FTP port {port} failed ({type(exc).__name__}). "
-                       "Check the FTP service, DNS proxy and firewall access from this runner.")
-
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              authority = f"[{host}]" if ":" in host else host
-              print(f"DEPLOY_URL={url.scheme}://{authority}:{port}{url.path}", file=env)
-
       - name: 🚚 Checkout Code
         uses: actions/checkout@v4
 
@@ -67,23 +34,33 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
 
       - name: 📦 Install lftp
-        run: sudo apt-get install -y lftp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lftp
 
       - name: 📂 Deploy via lftp (incremental)
         shell: bash
         env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           set -euo pipefail
-          : "${FTP_USERNAME:?Missing FTP_USERNAME}" "${LFTP_PASSWORD:?Missing FTP_PASSWORD}"
+          : "${FTP_SERVER:?Missing FTP_SERVER}" "${FTP_USERNAME:?Missing FTP_USERNAME}" "${LFTP_PASSWORD:?Missing FTP_PASSWORD}"
+
+          # Bare hosts use explicit FTPS. Use ftps://host:990 for implicit FTPS.
+          case "$FTP_SERVER" in
+            ftp://*|ftps://*) ;;
+            *://*) echo "::error::FTP_SERVER must be a hostname or FTP/FTPS URL"; exit 1 ;;
+            *) FTP_SERVER="ftp://$FTP_SERVER" ;;
+          esac
 
           stage=$(mktemp -d)
           tar --exclude=.next/cache --exclude=public/uploads -cf - \
             .next public server.js package.json package-lock.json next.config.mjs | tar -xf - -C "$stage"
           cd "$stage"
 
-          lftp --user "$FTP_USERNAME" --env-password "$DEPLOY_URL" <<'EOF'
+          lftp --user "$FTP_USERNAME" --env-password "$FTP_SERVER" <<'EOF'
           set cmd:fail-exit yes
           set ftp:ssl-allow yes
           set ftp:ssl-force yes
@@ -92,9 +69,6 @@ jobs:
           set net:timeout 30
           set net:max-retries 3
           set net:reconnect-interval-base 5
-          echo Checking FTPS login and passive directory listing
-          cls -1 > /dev/null
-          echo Uploading Next.js runtime files
           mirror --reverse --parallel=1 --no-perms --verbose ./ ./
           bye
           EOF
