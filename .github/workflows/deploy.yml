@@ -1,4 +1,3 @@
-```yaml
 name: Build and Deploy Next.js to cPanel
 
 on:
@@ -109,4 +108,3 @@ jobs:
 
           echo "FTP deployment failed after 3 attempts."
           exit 1
-```
