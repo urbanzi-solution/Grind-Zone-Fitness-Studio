@@ -4,91 +4,186 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cpanel
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
+    name: Build and Deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: 🚚 Checkout Code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: 🟢 Setup Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: 'npm'
 
-      - name: 🛠️ Install Dependencies
+      - name: Install dependencies
         run: npm ci
 
-      - name: 🏗️ Build Application
-        run: npm run build
+      - name: Build application (webpack)
         env:
+          # Retained for compatibility if configured in repository secrets
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+        # Use --webpack because Next.js 16 Turbopack emits hashed .next/node_modules/
+        # symlinks (for sharp / @react-pdf/renderer) that break over FTP deploys.
+        run: npx next build --webpack
 
-      - name: 🧹 Trim build output
-        run: rm -rf .next/cache
+      - name: Stage deployment bundle
+        id: stage
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      - name: 📦 Install lftp
+          DEPLOY_DIR="$RUNNER_TEMP/deploy-bundle"
+          rm -rf "$DEPLOY_DIR"
+          mkdir -p "$DEPLOY_DIR"
+
+          # Copy only runtime files needed by cPanel Node.js App (server.js)
+          cp -r .next "$DEPLOY_DIR/.next"
+          cp -r public "$DEPLOY_DIR/public"
+          cp server.js package.json package-lock.json next.config.mjs "$DEPLOY_DIR/"
+
+          # Strip build-only artifacts, source maps, and trace files (~1 GB cache)
+          rm -rf \
+            "$DEPLOY_DIR/.next/cache" \
+            "$DEPLOY_DIR/.next/diagnostics" \
+            "$DEPLOY_DIR/.next/types" \
+            "$DEPLOY_DIR/.next/trace" \
+            "$DEPLOY_DIR/.next/trace-build"
+          find "$DEPLOY_DIR/.next" -type f \( -name '*.map' -o -name '*.nft.json' \) -delete
+
+          # Fail fast if any expected runtime artifact is missing
+          for required in .next/BUILD_ID public server.js package.json package-lock.json next.config.mjs; do
+            if [ ! -e "$DEPLOY_DIR/$required" ]; then
+              echo "::error::Missing required deployment artifact: $required"
+              exit 1
+            fi
+          done
+
+          FILE_COUNT=$(find "$DEPLOY_DIR" -type f | wc -l)
+          BUNDLE_SIZE=$(du -sh "$DEPLOY_DIR" | cut -f1)
+          echo "Staged $FILE_COUNT files ($BUNDLE_SIZE) in $DEPLOY_DIR"
+          echo "dir=$DEPLOY_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Install lftp
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y lftp
+          sudo apt-get install -y --no-install-recommends lftp
 
-      - name: 📂 Deploy via lftp (incremental)
+      - name: Deploy to cPanel via FTPS (lftp)
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DEPLOY_DIR: ${{ steps.stage.outputs.dir }}
+        shell: bash
         run: |
-          printf '%s\n' \
-            "set cmd:fail-exit yes" \
-            "set cmd:move-background no" \
-            "set ftp:ssl-allow yes" \
-            "set ssl:verify-certificate no" \
-            "set ssl:check-hostname no" \
-            "set ftp:passive-mode true" \
-            "set ftp:list-options -a" \
-            "set net:timeout 20" \
-            "set net:max-retries 3" \
-            "set net:persist-retries 0" \
-            "set net:reconnect-interval-base 5" \
-            "set net:reconnect-interval-max 15" \
-            "set net:connection-limit 3" \
-            > ~/.lftprc
+          set -euo pipefail
 
-          # mirror is resumable, so a retry only uploads what's still missing
+          # Trim accidental CR/LF from secrets
+          FTP_SERVER="$(printf '%s' "$FTP_SERVER" | tr -d '\r\n')"
+          FTP_USERNAME="$(printf '%s' "$FTP_USERNAME" | tr -d '\r\n')"
+
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::FTP_SERVER, FTP_USERNAME, and FTP_PASSWORD secrets must all be set."
+            exit 1
+          fi
+
+          # Put client settings in ~/.lftprc so they apply before lftp connects.
+          # No credentials are stored in this file.
+          LFTP_RC="$HOME/.lftprc"
+          LFTP_SCRIPT="$RUNNER_TEMP/deploy.lftp"
+          RESTART_FILE="$RUNNER_TEMP/restart.txt"
+
+          cleanup() {
+            rm -f "$LFTP_RC" "$LFTP_SCRIPT" "$RESTART_FILE"
+            rm -rf "$DEPLOY_DIR"
+          }
+          trap cleanup EXIT
+
+          chmod 600 "$LFTP_RC" 2>/dev/null || true
+          cat > "$LFTP_RC" <<'EOF'
+          set cmd:fail-exit yes
+          set cmd:move-background no
+          set ftp:ssl-allow yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          # Set both below to yes once FTP_SERVER uses the host's SSL cert hostname
+          set ssl:verify-certificate no
+          set ssl:check-hostname no
+          set ftp:passive-mode yes
+          set ftp:list-options -a
+          set net:timeout 30
+          set net:max-retries 5
+          set net:persist-retries 2
+          set net:reconnect-interval-base 5
+          set net:reconnect-interval-multiplier 2
+          set net:reconnect-interval-max 30
+          set net:connection-limit 3
+          # Uncomment if the server fails mid-transfer with TLS 1.3 data-channel errors:
+          # set ssl:max-protocol TLSv1.2
+          EOF
+          chmod 600 "$LFTP_RC"
+
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > "$RESTART_FILE"
+
+          # Root-anchored regexes protect server-managed paths (including CloudLinux
+          # symlinks like node_modules) while letting --delete prune stale files inside .next/
+          cat > "$LFTP_SCRIPT" <<EOF
+          mirror --reverse \\
+            --delete \\
+            --parallel=3 \\
+            --no-perms \\
+            --verbose=1 \\
+            --exclude '^node_modules(/|$)' \\
+            --exclude '^uploads(/|$)' \\
+            --exclude '^tmp(/|$)' \\
+            --exclude '^\.env' \\
+            --exclude '^\.htaccess$' \\
+            --exclude '^\.user\.ini$' \\
+            --exclude '^php\.ini$' \\
+            --exclude '^stderr\.log$' \\
+            --exclude '^logs(/|$)' \\
+            --exclude '^\.well-known(/|$)' \\
+            --exclude '^cgi-bin(/|$)' \\
+            --exclude '^\.ftpquota$' \\
+            "$DEPLOY_DIR/" ./
+          mkdir -p -f tmp
+          put "$RESTART_FILE" -o tmp/restart.txt
+          quit
+          EOF
+
+          # Pass the password via LFTP_PASSWORD + --env-password so special characters
+          # (commas, quotes, backslashes, $) never break parsing or leak in process args.
           for attempt in 1 2 3; do
-            echo "=== Deploy attempt $attempt ==="
-            if lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" -e "
-              debug 3;
-              mirror --reverse \
-                --delete \
-                --parallel=3 \
-                --no-perms \
-                --verbose \
-                --exclude-glob .git/ \
-                --exclude-glob .github/ \
-                --exclude-glob node_modules/ \
-                --exclude-glob uploads/ \
-                --exclude-glob src/ \
-                --exclude-glob README.md \
-                --exclude-glob .gitignore \
-                --exclude-glob .htaccess \
-                --exclude-glob .user.ini \
-                --exclude-glob .env* \
-                --exclude-glob tmp/ \
-                --exclude-glob stderr.log \
-                --exclude-glob .well-known/ \
-                --exclude-glob cgi-bin/ \
-                ./ ./;
-              quit
-            "; then
-              echo "Deploy succeeded on attempt $attempt"
+            echo "=== Deploy attempt $attempt of 3 ==="
+            if LFTP_PASSWORD="$FTP_PASSWORD" lftp \
+              --env-password \
+              -u "$FTP_USERNAME" \
+              -- "$FTP_SERVER" \
+              < "$LFTP_SCRIPT"; then
+              echo "Deploy succeeded on attempt $attempt."
               exit 0
             fi
-            echo "Attempt $attempt failed, retrying in 15s..."
-            sleep 15
+
+            if [ "$attempt" -lt 3 ]; then
+              DELAY=$((attempt * 15))
+              echo "Attempt $attempt failed; retrying in ${DELAY}s..."
+              sleep "$DELAY"
+            fi
           done
+
+          echo "::error::Deployment failed after 3 attempts."
           exit 1
