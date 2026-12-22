@@ -43,16 +43,38 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
 
         run: |
-          cat > deploy.lftp <<'EOF'
-          set cmd:fail-exit yes
-          set ftp:ssl-allow no
-          set net:timeout 60
-          set net:max-retries 10
-          set net:reconnect-interval-base 5
-          set net:reconnect-interval-multiplier 2
-          set net:reconnect-interval-max 60
-          set net:connection-limit 5
+          set -e
 
+          if [ -z "$FTP_SERVER" ] || \
+             [ -z "$FTP_USERNAME" ] || \
+             [ -z "$FTP_PASSWORD" ]; then
+            echo "Missing FTP credentials."
+            exit 1
+          fi
+
+          # Escape values for lftp double-quoted strings
+          lftp_quote() {
+            local value="$1"
+            value="${value//\\/\\\\}"
+            value="${value//\"/\\\"}"
+            value="${value//$'\n'/}"
+            printf '"%s"' "$value"
+          }
+
+          # Create the lftp deployment script
+          {
+            printf 'set cmd:fail-exit yes\n'
+            printf 'set ftp:ssl-allow no\n'
+            printf 'set net:timeout 60\n'
+            printf 'set net:max-retries 5\n'
+            printf 'set net:reconnect-interval-base 5\n'
+
+            printf 'open -u %s,%s %s\n' \
+              "$(lftp_quote "$FTP_USERNAME")" \
+              "$(lftp_quote "$FTP_PASSWORD")" \
+              "$(lftp_quote "$FTP_SERVER")"
+
+            cat <<'EOF'
           mirror --reverse \
             --delete \
             --parallel=3 \
@@ -73,38 +95,26 @@ jobs:
             --exclude-glob .well-known/ \
             --exclude-glob cgi-bin/ \
             ./
+
+          bye
           EOF
+          } > deploy.lftp
 
-          # Validate FTP configuration
-          if [ -z "$FTP_SERVER" ] || \
-             [ -z "$FTP_USERNAME" ] || \
-             [ -z "$FTP_PASSWORD" ]; then
-            echo "Error: FTP configuration secrets are missing."
-            exit 1
-          fi
-
-          # Incremental deployment with retry mechanism
+          # Execute script without additional FTP arguments
           for attempt in 1 2 3; do
-
             echo "Starting FTP deployment - Attempt $attempt"
 
-            if lftp -f deploy.lftp \
-              -u "$FTP_USERNAME","$FTP_PASSWORD" \
-              "$FTP_SERVER"; then
-
-              echo "Deployment completed successfully."
+            if lftp -f deploy.lftp; then
+              echo "Deployment successful."
               exit 0
-
             fi
 
             echo "Attempt $attempt failed."
 
             if [ "$attempt" -lt 3 ]; then
-              echo "Retrying in 20 seconds..."
               sleep 20
             fi
-
           done
 
-          echo "FTP deployment failed after 3 attempts."
+          echo "FTP deployment failed."
           exit 1
