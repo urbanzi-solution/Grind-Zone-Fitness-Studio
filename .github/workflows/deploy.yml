@@ -92,14 +92,99 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Trim accidental CR/LF from secrets
-          FTP_SERVER="$(printf '%s' "$FTP_SERVER" | tr -d '\r\n')"
-          FTP_USERNAME="$(printf '%s' "$FTP_USERNAME" | tr -d '\r\n')"
+          # Trim accidental leading/trailing whitespace and CR/LF from non-password secrets
+          FTP_SERVER="$(printf '%s' "$FTP_SERVER" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          FTP_USERNAME="$(printf '%s' "$FTP_USERNAME" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 
           if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
             echo "::error::FTP_SERVER, FTP_USERNAME, and FTP_PASSWORD secrets must all be set."
             exit 1
           fi
+
+          # Preflight: validate URL format, DNS, TCP reachability, FTP banner, and AUTH TLS
+          # without printing any secret values (host, username, password, or IP).
+          python3 - <<'PYEOF'
+          import os, socket, sys
+          from urllib.parse import urlsplit
+
+          raw = os.environ["FTP_SERVER"]
+          probe = raw if "://" in raw else f"ftp://{raw}"
+          parsed = urlsplit(probe)
+
+          scheme = (parsed.scheme or "").lower()
+          if scheme not in ("ftp", "ftps"):
+              print(f"::error::Unsupported FTP_SERVER scheme '{scheme}'. Use a bare hostname, ftp://host, or ftps://host:990.")
+              sys.exit(1)
+
+          host = parsed.hostname
+          if not host:
+              print("::error::FTP_SERVER is missing a valid hostname or IP.")
+              sys.exit(1)
+
+          port = parsed.port or (990 if scheme == "ftps" else 21)
+          if parsed.path and parsed.path not in ("", "/"):
+              print("::warning::FTP_SERVER includes a path component; prefer setting only the host (and optional :port).")
+          print(f"Preflight target: scheme={scheme}, port={port}")
+
+          try:
+              infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+          except socket.gaierror as exc:
+              print(f"::error::DNS lookup failed for FTP_SERVER (errno={exc.errno}): {exc.strerror}")
+              sys.exit(1)
+          print(f"DNS resolved OK ({len(infos)} address record(s))")
+
+          sock = None
+          last_err = None
+          for family, socktype, proto, _, sockaddr in infos:
+              candidate = socket.socket(family, socktype, proto)
+              candidate.settimeout(10)
+              try:
+                  candidate.connect(sockaddr)
+                  sock = candidate
+                  break
+              except OSError as exc:
+                  last_err = exc
+                  candidate.close()
+
+          if sock is None:
+              if isinstance(last_err, socket.timeout):
+                  print(f"::error::TCP connect timed out on port {port}. Common causes: Cloudflare proxy (orange cloud) on the FTP hostname, cPanel firewall (CSF/Imunify360/cPHulk) blocking GitHub Actions IPs, or wrong host/port.")
+              elif isinstance(last_err, ConnectionRefusedError):
+                  print(f"::error::TCP connection refused on port {port}. Verify the FTP port (21 explicit FTPS, 990 implicit FTPS) and that FTP is enabled on the host.")
+              else:
+                  print(f"::error::TCP connect failed on port {port}: {last_err}")
+              sys.exit(1)
+
+          print(f"TCP connected OK on port {port}")
+          with sock:
+              if scheme == "ftps":
+                  print("Implicit FTPS scheme selected; skipping plaintext banner/AUTH TLS probe.")
+              else:
+                  try:
+                      banner = sock.recv(4096).decode("latin-1", errors="replace").strip()
+                      first_line = banner.splitlines()[0] if banner else ""
+                      code = first_line[:3]
+                      print(f"Server banner code: {code or '<empty>'}")
+                      if first_line.startswith("SSH-"):
+                          print("::error::Port responded with an SSH banner, not FTP. Use SFTP or switch to the FTP port (21/990).")
+                          sys.exit(1)
+                      if not code.isdigit():
+                          print("::warning::Unexpected non-FTP banner received from server.")
+                      sock.sendall(b"AUTH TLS\r\n")
+                      tls_resp = sock.recv(4096).decode("latin-1", errors="replace").strip()
+                      tls_line = tls_resp.splitlines()[0] if tls_resp else ""
+                      tls_code = tls_line[:3]
+                      print(f"AUTH TLS response code: {tls_code or '<empty>'}")
+                      if tls_code in ("500", "502", "504", "534"):
+                          print(f"::error::Server rejected AUTH TLS ({tls_code}). Enable FTPS on the server or adjust ftp:ssl-force.")
+                          sys.exit(1)
+                      try:
+                          sock.sendall(b"QUIT\r\n")
+                      except OSError:
+                          pass
+                  except OSError as exc:
+                      print(f"::warning::Banner/AUTH TLS probe interrupted ({exc}); continuing to lftp with debug output.")
+          PYEOF
 
           # Put client settings in ~/.lftprc so they apply before lftp connects.
           # No credentials are stored in this file.
@@ -115,6 +200,7 @@ jobs:
 
           chmod 600 "$LFTP_RC" 2>/dev/null || true
           cat > "$LFTP_RC" <<'EOF'
+          debug 3
           set cmd:fail-exit yes
           set cmd:move-background no
           set ftp:ssl-allow yes
@@ -125,13 +211,13 @@ jobs:
           set ssl:check-hostname no
           set ftp:passive-mode yes
           set ftp:list-options -a
-          set net:timeout 30
-          set net:max-retries 5
-          set net:persist-retries 2
+          set net:timeout 20
+          set net:max-retries 3
+          set net:persist-retries 0
           set net:reconnect-interval-base 5
           set net:reconnect-interval-multiplier 2
-          set net:reconnect-interval-max 30
-          set net:connection-limit 3
+          set net:reconnect-interval-max 15
+          set net:connection-limit 2
           # Uncomment if the server fails mid-transfer with TLS 1.3 data-channel errors:
           # set ssl:max-protocol TLSv1.2
           EOF
@@ -144,7 +230,7 @@ jobs:
           cat > "$LFTP_SCRIPT" <<EOF
           mirror --reverse \\
             --delete \\
-            --parallel=3 \\
+            --parallel=2 \\
             --no-perms \\
             --verbose=1 \\
             --exclude '^node_modules(/|$)' \\
@@ -167,13 +253,15 @@ jobs:
 
           # Pass the password via LFTP_PASSWORD + --env-password so special characters
           # (commas, quotes, backslashes, $) never break parsing or leak in process args.
+          # Redact USER/PASS protocol trace lines even when debug 3 is active.
           for attempt in 1 2 3; do
             echo "=== Deploy attempt $attempt of 3 ==="
             if LFTP_PASSWORD="$FTP_PASSWORD" lftp \
               --env-password \
               -u "$FTP_USERNAME" \
               -- "$FTP_SERVER" \
-              < "$LFTP_SCRIPT"; then
+              < "$LFTP_SCRIPT" 2>&1 \
+              | sed -E 's/(---> (PASS|USER) ).*/\1***REDACTED***/'; then
               echo "Deploy succeeded on attempt $attempt."
               exit 0
             fi
